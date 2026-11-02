@@ -77,7 +77,8 @@ onUnmounted(() => clearInterval(timer));
   <div class="login-bg min-h-screen px-4 py-6 md:py-12">
     <div class="mx-auto max-w-5xl">
       <header class="relative mb-6 text-white text-center md:text-left">
-        <div class="flex justify-end md:absolute md:right-0 md:top-0 mb-2 md:mb-0">
+        <!-- z-10：桌面版絕對定位在右上角，要蓋在後面的校名文字上方，否則按鈕大半被擋住點不到 -->
+        <div class="flex justify-end md:absolute md:right-0 md:top-0 md:z-10 mb-2 md:mb-0">
           <ThemeToggle />
         </div>
         <div class="text-sm opacity-90 tracking-widest">亞東科技大學</div>

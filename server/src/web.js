@@ -27,8 +27,9 @@ export function serveWeb(app, dir = DEFAULT_WEB_DIR) {
   app.use(express.static(dir, { index: false, maxAge: 0 }));
 
   // Vue Router 的頁面（/login、/selection…）一律回傳 index.html
+  // 用 root 指定目錄：絕對路徑含「.」開頭的資料夾（例如 .claude）時，send 會當成隱藏檔回 404
   app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
-    res.set('Cache-Control', 'no-cache').sendFile(indexHtml);
+    res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: dir });
   });
   return true;
 }
