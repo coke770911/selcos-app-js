@@ -5,7 +5,7 @@
       "name": "app",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "start", "-w", "server"],
-      "port": 3000
+      "port": 10800
     },
     {
       "name": "web",

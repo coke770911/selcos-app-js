@@ -32,8 +32,8 @@
 ## 版本規則
 
 - 系統版本號唯一來源是根目錄 `package.json`（`主.次.修訂`），後端由 `server/src/config/version.js` 讀取並經 `/api/health`、`/api/public/app-info` 提供給前端顯示。
-- **每次 commit 前必須執行 `npm run version:bump`，修訂號 +1**（同步更新所有 workspace 的 package.json 與 package-lock.json），並與該次修改一起提交。
-- commit 訊息第一行以版本開頭，例如 `v1.0.1 修正課表顯示`。
+- **push 到 GitHub 前才升版：執行 `npm run version:bump`，修訂號 +1**（同步更新所有 workspace 的 package.json 與 package-lock.json）。一次 push 只升一次，平常的 commit 不升版。
+- 升版的修改和該次 push 的最後一個 commit 一起提交，這個 commit 訊息第一行以版本開頭，例如 `v1.0.1 修正課表顯示`；其他 commit 訊息直接寫修改內容。
 - 主版號、次版號只在使用者要求時調整。
 
 ## 專案慣例

@@ -26,7 +26,14 @@ import { buildSelectionContext } from './selectionContext.js';
  * @property {TokenService} tokens
  * @property {string[]} adminAccounts
  * @property {number} ttlSeconds
+ * @property {number} [minFailMs] 帳密錯誤回應的最短時間，預設 LOGIN_FAIL_MIN_MS（測試設 0）
  */
+
+/**
+ * 帳密錯誤的回應至少等這麼久：格式錯誤的帳號不會呼叫 AD、立刻失敗，
+ * 不拉齊時間就能從回應快慢猜出帳號格式是否有效（帳號列舉）
+ */
+export const LOGIN_FAIL_MIN_MS = 1000;
 
 /**
  * @typedef {object} ClientInfo
@@ -46,8 +53,27 @@ function toMode(sssType) {
 
 const loginFailed = () => new AppError(401, ERROR_CODES.LOGIN_FAILED, '帳號密碼有誤！');
 
+/**
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** @param {AuthServiceDeps} deps */
 export function createAuthService(deps) {
+  const minFailMs = deps.minFailMs ?? LOGIN_FAIL_MIN_MS;
+
+  /**
+   * 帳號不存在、格式錯誤、密碼錯誤一律同訊息、同狀態碼，並拉齊回應時間
+   * @param {number} startedAt
+   * @returns {Promise<AppError>}
+   */
+  const failLogin = async (startedAt) => {
+    const remaining = minFailMs - (Date.now() - startedAt);
+    if (remaining > 0) await sleep(remaining);
+    return loginFailed();
+  };
+
   return {
     /**
      * @param {LoginRequest} req
@@ -59,9 +85,10 @@ export function createAuthService(deps) {
         throw new AppError(400, ERROR_CODES.CAPTCHA_INVALID, '驗證碼錯誤！');
       }
 
+      const startedAt = Date.now();
       const account = parseLoginAccount(req.account, deps.adminAccounts);
-      if (!account) throw loginFailed();
-      if (!(await deps.ldap(account.ldapAccount, req.password))) throw loginFailed();
+      if (!account) throw await failLogin(startedAt);
+      if (!(await deps.ldap(account.ldapAccount, req.password))) throw await failLogin(startedAt);
       const isAdmin = account.adminId !== undefined;
 
       const student = await deps.repo.findStudent(account.stdNo);

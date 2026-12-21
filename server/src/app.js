@@ -1,12 +1,12 @@
 import express from 'express';
 import helmet from 'helmet';
-import { ConnectionAcquireTimeoutError } from 'sequelize';
+import { ConnectionAcquireTimeoutError, ConnectionError } from 'sequelize';
 import { ZodError } from 'zod';
 import { ERROR_CODES } from '@selcos/shared';
 import { env } from './config/env.js';
 import { APP_VERSION } from './config/version.js';
 import { logger } from './logger.js';
-import { AppError, busyError } from './errors.js';
+import { AppError, busyError, unavailableError } from './errors.js';
 import { authRouter } from './routes/auth.js';
 import { coursesRouter } from './routes/courses.js';
 import { selectionRouter } from './routes/selection.js';
@@ -102,6 +102,15 @@ export function createApp(deps, options = {}) {
       /** @type {ApiError} */
       const body = { code: busy.code, message: busy.message };
       res.status(busy.status).json(body);
+      return;
+    }
+    // 連不上資料庫（主機關機、防火牆）：回 503，不外洩連線細節
+    if (err instanceof ConnectionError) {
+      logger.error({ err, url: req.originalUrl }, 'db connection failed');
+      const down = unavailableError();
+      /** @type {ApiError} */
+      const body = { code: down.code, message: down.message };
+      res.status(down.status).json(body);
       return;
     }
     logger.error({ err, url: req.originalUrl }, 'unhandled error');

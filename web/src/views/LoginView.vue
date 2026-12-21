@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput, NTag, useMessage } from 'naive-ui';
-import { errorMessage, http } from '@/api/http';
+import { ERROR_CODES } from '@selcos/shared';
+import { errorCode, errorMessage, http } from '@/api/http';
 import { useAuthStore } from '@/stores/auth';
 import { useAppInfoStore } from '@/stores/appInfo';
 import ThemeToggle from '@/components/ThemeToggle.vue';
@@ -17,6 +18,7 @@ const appInfo = useAppInfoStore();
 const form = ref({ account: '', password: '', captcha: '' });
 const captcha = ref(/** @type {CaptchaResponse | null} */ (null));
 const captchaInput = ref(/** @type {InstanceType<typeof NInput> | null} */ (null));
+const passwordInput = ref(/** @type {InstanceType<typeof NInput> | null} */ (null));
 const submitting = ref(false);
 
 const schedule = ref(/** @type {ScheduleItem[] | null} */ (null));
@@ -29,12 +31,15 @@ async function refreshCaptcha() {
   form.value.captcha = '';
   try {
     captcha.value = (await http.get('/auth/captcha')).data;
-  } catch {
+  } catch (err) {
     captcha.value = null;
+    // 驗證碼存在資料庫快取，資料庫連不上時這裡會先失敗，要讓使用者知道原因
+    message.error(errorMessage(err, '驗證碼載入失敗，請點一下重新載入。'));
   }
 }
 
 async function submit() {
+  if (submitting.value) return;
   const { account, password, captcha: code } = form.value;
   if (!account.trim() || !password) return message.warning('請輸入學號與密碼！');
   if (!code.trim()) return message.warning('請輸入驗證碼！');
@@ -47,10 +52,16 @@ async function submit() {
     await router.replace({ name: 'selection' });
   } catch (err) {
     message.error(errorMessage(err));
-    // 驗證碼用過即作廢，失敗後換一張（同舊系統：清空驗證碼並游標移回驗證碼）
+    // 驗證碼用過即作廢，失敗後換一張；密碼不清除，避免驗證碼打錯時密碼要重打
     await refreshCaptcha();
     await nextTick();
-    captchaInput.value?.focus();
+    if (errorCode(err) === ERROR_CODES.LOGIN_FAILED) {
+      // 帳密錯誤：游標到密碼欄並全選，直接重打覆蓋
+      passwordInput.value?.focus();
+      passwordInput.value?.select();
+    } else {
+      captchaInput.value?.focus();
+    }
   } finally {
     submitting.value = false;
   }
@@ -113,6 +124,7 @@ onUnmounted(() => clearInterval(timer));
             </NFormItem>
             <NFormItem label="密碼">
               <NInput
+                ref="passwordInput"
                 v-model:value="form.password"
                 type="password"
                 show-password-on="click"

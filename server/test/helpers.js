@@ -246,11 +246,13 @@ export function fakeEnrollmentRepo(courses = [enrollCourse()]) {
  * @param {Partial<AuthRepository>} [repoOverrides]
  * @param {CourseRepository} [courseRepo]
  * @param {EnrollmentRepository} [enrollmentRepo]
+ * @param {number} [minFailMs] 帳密錯誤的最短回應時間；預設 0，測試不用等
  */
 export function makeDeps(
   repoOverrides = {},
   courseRepo = fakeCourseRepo().repo,
   enrollmentRepo = fakeEnrollmentRepo().repo,
+  minFailMs = 0,
 ) {
   const cache = createMemoryCache();
   const captcha = createCaptchaService(cache);
@@ -268,6 +270,7 @@ export function makeDeps(
     tokens,
     adminAccounts: ['fz083'],
     ttlSeconds: 1800,
+    minFailMs,
   });
   /** @type {AppDeps} */
   const deps = {

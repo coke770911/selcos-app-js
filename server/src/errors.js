@@ -25,3 +25,10 @@ export class AppError extends Error {
  */
 export const busyError = () =>
   new AppError(503, ERROR_CODES.INTERNAL, '目前選課人數眾多，系統忙碌中，請稍後再試。');
+
+/**
+ * 資料庫、AD 連不上：回固定訊息，不把例外內容給前端，也不當成帳密錯誤
+ * @returns {AppError}
+ */
+export const unavailableError = () =>
+  new AppError(503, ERROR_CODES.SERVICE_UNAVAILABLE, '服務暫時無法使用，請稍後再試。');

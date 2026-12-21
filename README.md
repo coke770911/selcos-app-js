@@ -1,6 +1,6 @@
 # 選課系統（selcos-app-js）
 
-亞東科技大學選課系統重構版，版本 **1.0.2**（以根目錄 `package.json` 為準）。
+亞東科技大學選課系統重構版，版本 **1.0.5**（以根目錄 `package.json` 為準）。
 
 由舊系統（PHP，位於 `D:\project\selcos`）重構為 Node.js + Express + Sequelize ／ Vue 3（前後端皆為 JavaScript，以 JSDoc 標註型別）。功能、規則與操作方式以舊系統為準。
 
@@ -54,7 +54,16 @@
 - 連線設定在 `server/src/db/connectionConfig.js`（dialect `mssql`、驅動 tedious、`useUTC: false`），由 `server/src/db/sequelize.js` 延遲建立。
 - 查詢一律是原生 SQL（SP、View、跨資料庫 `[CACHE]`），經 `SqlRunner`（`select`／`execute`）呼叫 `sequelize.query`，參數用 `bind`（SQL 內寫 `$名稱`）交給 tedious 參數化，不做字串拼接。
 - 不定義 model、不使用 `sync` 或 migration，不會改動任何資料表。
-- 加退選用 Sequelize managed transaction：`SET XACT_ABORT ON` 後依序 `sp_getapplock`（先學生、後課程，逾時 10 秒回 503），任何錯誤自動 rollback。
+- 加退選用 Sequelize managed transaction：`SET XACT_ABORT ON` 後依序 `sp_getapplock`（先學生、後課程，逾時 3 秒回 503），任何錯誤自動 rollback。
+- 連不上資料庫時回 503 `SERVICE_UNAVAILABLE`「服務暫時無法使用」，不把連線細節傳給前端；連線池滿載回 503「系統忙碌中」。
+
+## 登入安全
+
+- 先驗驗證碼再驗帳密；驗證碼答案只存在伺服器快取，一次性、120 秒有效，答錯即作廢。
+- 避免帳號列舉：帳號不存在、格式錯誤、密碼錯誤一律回 401「帳號密碼有誤！」，且回應時間至少 1 秒（`LOGIN_FAIL_MIN_MS`，`server/src/services/authService.js`）。
+- AD 連不上時回 503「服務暫時無法使用」，不當成密碼錯誤。
+- 登入失敗只清驗證碼並換新圖，不清密碼；帳密錯誤時游標移到密碼欄並全選。
+- 同一帳號 5 分鐘內最多嘗試 10 次（校內共用 NAT 出口 IP，所以不以 IP 為單位）。
 
 ## 環境設定
 
@@ -66,7 +75,7 @@
 | 正式模式 | `production`  | `DB_*`、`ADMIN_ACCOUNTS`           | 無後綴、選課 30 分鐘、info        |
 
 - 測試模式不會退回使用正式參數，`TEST_DB_HOST` 沒填就無法啟動。
-- 未設定 `NODE_ENV` 時預設為 `development`；已存在的系統環境變數不會被 `.env` 覆寫。
+- 未設定 `NODE_ENV` 時預設為 `development`；已存在的系統環境變數不會被 `.env` 覆寫（例如 `.claude/launch.json` 的 `port` 會以 `PORT` 環境變數帶入，要和 `.env` 的 `PORT` 一致）。
 - `CACHE_DRIVER=sqlserver`（預設）：登入狀態與驗證碼存在 `[CACHE].[dbo].[tb_Session]`，負載平衡的多台伺服器共用。
 - 負載平衡的每台伺服器 `JWT_SECRET` 必須相同。
 - 前端沒有自己的 env 檔，標題、版本等由 `GET /api/public/app-info` 提供。
@@ -130,5 +139,5 @@ pm2 save
 ## 版本規則
 
 - 版本號格式為 `主版號.次版號.修訂號`，唯一來源是根目錄 `package.json`，後端啟動時讀取，顯示在登入頁與選課畫面頂端列。
-- **每次 commit 前執行 `npm run version:bump`，修訂號 +1**（例如 1.0.0 → 1.0.1），commit 訊息開頭標示版本，例如 `v1.0.1 修正…`。
+- **push 到 GitHub 前執行 `npm run version:bump`，修訂號 +1**（例如 1.0.0 → 1.0.1），一次 push 只升一次；升版的 commit 訊息開頭標示版本，例如 `v1.0.1 修正…`。
 - 主版號、次版號由專案負責人決定何時調整。

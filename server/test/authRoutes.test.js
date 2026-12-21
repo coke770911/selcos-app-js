@@ -1,3 +1,4 @@
+import { ConnectionError } from 'sequelize';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -103,6 +104,53 @@ describe('登入', () => {
     const res = await login('112A0001', 'pw');
     expect(res.status).toBe(429);
     expect(res.body.code).toBe('TOO_MANY_REQUESTS');
+  });
+});
+
+describe('避免帳號列舉與服務故障', () => {
+  it('帳號格式錯誤（不呼叫 AD）與密碼錯誤的回應時間都拉到最短時間以上', async () => {
+    const ctx = makeDeps({}, undefined, undefined, 150);
+    const app = createApp(ctx.deps, { webDir: false });
+    for (const [account, password] of [
+      ['112A0001/someone', 'pw'],
+      ['112A0001', 'bad'],
+    ]) {
+      const started = Date.now();
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ account, password, ...(await ctx.solveCaptcha()) });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({ code: 'LOGIN_FAILED', message: '帳號密碼有誤！' });
+      // setTimeout 可能提早 1ms 觸發，留一點誤差
+      expect(Date.now() - started).toBeGreaterThanOrEqual(140);
+    }
+  });
+
+  it('驗證碼錯誤不等待，直接回應', async () => {
+    const ctx = makeDeps({}, undefined, undefined, 1000);
+    const app = createApp(ctx.deps, { webDir: false });
+    const { captchaId } = await ctx.solveCaptcha();
+    const started = Date.now();
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ account: '112A0001', password: 'bad', captchaId, captcha: 'xxxx' });
+    expect(res.body.code).toBe('CAPTCHA_INVALID');
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('連不上資料庫時回 503，不外洩連線細節', async () => {
+    const ctx = makeDeps();
+    ctx.deps.publicRepo = {
+      findSchedule: async () => {
+        throw new ConnectionError(new Error('Failed to connect to db-host:1433'));
+      },
+    };
+    const res = await request(createApp(ctx.deps, { webDir: false })).get('/api/public/schedule');
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({
+      code: 'SERVICE_UNAVAILABLE',
+      message: '服務暫時無法使用，請稍後再試。',
+    });
   });
 });
 

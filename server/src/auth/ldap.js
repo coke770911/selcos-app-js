@@ -1,11 +1,13 @@
 import { Client } from 'ldapts';
 import { env } from '../config/env.js';
 import { logger } from '../logger.js';
+import { unavailableError } from '../errors.js';
 
 /** @typedef {(account: string, password: string) => Promise<boolean>} LdapAuthenticate */
 
 /**
- * AD 驗證（舊系統 login_check）：以 帳號@網域 bind，成功即通過
+ * AD 驗證（舊系統 login_check）：以 帳號@網域 bind，成功即通過。
+ * 帳密錯誤回 false；連不到 AD 等其他錯誤丟 503，不當成密碼錯誤
  * @type {LdapAuthenticate}
  */
 export const ldapAuthenticate = async (account, password) => {
@@ -17,10 +19,10 @@ export const ldapAuthenticate = async (account, password) => {
     await client.bind(`${account}@${env.LDAP_DOMAIN}`, password);
     return true;
   } catch (err) {
-    const name = /** @type {Error} */ (err).name;
-    // 帳密錯誤是正常情況；其他錯誤（連不到 AD 等）記錄下來
-    if (name !== 'InvalidCredentialsError') logger.warn({ err, account }, 'LDAP bind error');
-    return false;
+    // 帳密錯誤（帳號不存在也是同一個錯誤）是正常情況
+    if (err instanceof Error && err.name === 'InvalidCredentialsError') return false;
+    logger.warn({ err, account }, 'LDAP bind error');
+    throw unavailableError();
   } finally {
     await client.unbind().catch(() => undefined);
   }
