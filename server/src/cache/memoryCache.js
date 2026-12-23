@@ -48,6 +48,11 @@ export function createMemoryCache(now = Date.now) {
       store.delete(key);
       return /** @type {any} */ (entry?.value);
     },
+    async add(key, value, ttlSeconds) {
+      if (alive(key)) return false;
+      store.set(key, { value, expiresAt: now() + ttlSeconds * 1000 });
+      return true;
+    },
     async count(prefix) {
       let n = 0;
       for (const key of store.keys()) if (key.startsWith(prefix) && alive(key)) n++;

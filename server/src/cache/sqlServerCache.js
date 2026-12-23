@@ -101,6 +101,24 @@ export function createSqlServerCache(db, options = {}) {
       return deleted === 1 ? parse(value) : undefined;
     },
 
+    async add(key, value, ttlSeconds) {
+      // 不存在才新增、已過期才覆寫；未過期的同 key 不動（影響 0 筆）。HOLDLOCK 讓同時寫入只有一筆成功
+      const json = JSON.stringify(value);
+      const affected = await db.execute(
+        `MERGE [CACHE].[dbo].[tb_Session] WITH (HOLDLOCK) AS t
+        USING (SELECT CAST($sid AS varchar(128)) AS sid,
+                      DATEDIFF_BIG(SECOND, '19700101', SYSUTCDATETIME()) AS now_s) AS s
+          ON t.php_sessID = s.sid
+        WHEN MATCHED AND t.php_time <= s.now_s THEN
+          UPDATE SET php_sessionValue = $json, php_login = s.now_s, php_time = s.now_s + $ttl
+        WHEN NOT MATCHED THEN
+          INSERT (php_sessID, php_time, php_sessionValue, php_login, php_stdno)
+          VALUES (s.sid, s.now_s + $ttl, $json, s.now_s, 'guest');`,
+        { sid: id(key), json, ttl: ttlSeconds },
+      );
+      return affected === 1;
+    },
+
     async count(prefix) {
       const pattern = `${id(prefix).replace(/[[\]%_]/g, '[$&]')}%`;
       /** @type {{ n: number }[]} */

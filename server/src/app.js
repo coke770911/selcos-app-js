@@ -21,6 +21,7 @@ import { serveWeb } from './web.js';
 /**
  * @typedef {object} AppOptions
  * @property {string | false} [webDir] 前端打包目錄；false 不提供前端（測試用）
+ * @property {string[]} [frameAncestors] 允許 iframe 嵌入的來源，預設讀 FRAME_ANCESTORS
  */
 
 /**
@@ -33,7 +34,19 @@ export function createApp(deps, options = {}) {
   // 部署在 IIS ARR 之後，取用 X-Forwarded-For 作為來源 IP
   app.set('trust proxy', 'loopback');
   app.disable('x-powered-by');
-  app.use(helmet());
+  // 預設只允許同網站嵌入；設定 FRAME_ANCESTORS 時改用 CSP frame-ancestors 白名單
+  // （X-Frame-Options 只能 SAMEORIGIN／DENY，無法指定來源，所以同時關掉）
+  const frameAncestors = options.frameAncestors ?? env.FRAME_ANCESTORS;
+  app.use(
+    frameAncestors.length > 0
+      ? helmet({
+          contentSecurityPolicy: {
+            directives: { frameAncestors: ["'self'", ...frameAncestors] },
+          },
+          xFrameOptions: false,
+        })
+      : helmet(),
+  );
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) => {

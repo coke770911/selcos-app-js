@@ -39,6 +39,11 @@ export async function runCacheContract(cache, prefix, sleep) {
   check('take 同時取只有一個成功', [t1, t2].filter((v) => v === 'v').length === 1, [t1, t2]);
   check('take 後讀不到', (await cache.get(k('once'))) === undefined);
 
+  const [a1, a2] = await Promise.all([cache.add(k('add'), 'a', 60), cache.add(k('add'), 'b', 60)]);
+  check('add 同時寫只有一個成功', [a1, a2].filter(Boolean).length === 1, [a1, a2]);
+  check('add 已存在不覆寫', (await cache.add(k('add'), 'c', 60)) === false);
+  await cache.set(k('addExp'), 'old', 1);
+
   await cache.set(k('del'), 1, 60);
   await cache.del(k('del'));
   check('del', (await cache.get(k('del'))) === undefined);
@@ -52,7 +57,9 @@ export async function runCacheContract(cache, prefix, sleep) {
   check('過期後 get 讀不到', (await cache.get(k('cnt:3'))) === undefined);
   check('過期後 take 讀不到', (await cache.take(k('cnt:3'))) === undefined);
   check('過期後不計入 count', (await cache.count(k('cnt:'))) === 2);
+  check('過期後 add 可再寫入', (await cache.add(k('addExp'), 'new', 60)) === true);
+  check('過期後 add 寫入的值', (await cache.get(k('addExp'))) === 'new');
 
-  for (const s of ['obj', 'cnt:1', 'cnt:2', 'cnt:3']) await cache.del(k(s));
+  for (const s of ['obj', 'add', 'addExp', 'cnt:1', 'cnt:2', 'cnt:3']) await cache.del(k(s));
   return results;
 }

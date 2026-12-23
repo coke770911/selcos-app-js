@@ -6,6 +6,8 @@ export const router = createRouter({
   routes: [
     { path: '/', redirect: '/selection' },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
+    // 學校手機 App 入口：/app#token=…（憑證放在 # 後面，不會送到伺服器記錄或 Referer）
+    { path: '/app', name: 'app', component: () => import('@/views/AppLoginView.vue') },
     {
       path: '/selection',
       name: 'selection',

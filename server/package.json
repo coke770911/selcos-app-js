@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "check:db": "node scripts/check-db.js",
     "check:ldap": "node scripts/check-ldap.js",
     "check:cache": "node scripts/check-cache.js",
+    "app-token": "node scripts/make-app-token.js",
     "compare:context": "node scripts/compare-context.js",
     "compare:label": "node scripts/compare-course-label.js",
     "compare:enroll": "node scripts/compare-enroll-rules.js"

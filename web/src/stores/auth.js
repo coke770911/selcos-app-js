@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { http } from '@/api/http';
 
-/** @import { LoginRequest, LoginResponse, MeResponse } from '@selcos/shared' */
+/** @import { AppLoginRequest, LoginRequest, LoginResponse, MeResponse } from '@selcos/shared' */
 
 // sessionStorage 只在同一個分頁有效：開新分頁需重新登入，並會讓舊分頁的登入失效
 const STORAGE_KEY = 'selcos.auth';
@@ -50,15 +50,32 @@ export const useAuthStore = defineStore('auth', () => {
     save(null);
   }
 
-  /** @param {LoginRequest} req */
-  async function login(req) {
-    /** @type {{ data: LoginResponse }} */
-    const { data } = await http.post('/auth/login', req);
+  /** @param {LoginResponse} data */
+  function apply(data) {
     const { token: t, ...rest } = data;
     token.value = t;
     me.value = rest;
     notice.value = '';
     save({ token: t, me: rest });
+  }
+
+  /** @param {LoginRequest} req */
+  async function login(req) {
+    /** @type {{ data: LoginResponse }} */
+    const { data } = await http.post('/auth/login', req);
+    apply(data);
+  }
+
+  /**
+   * 學校手機 App 代登（App 以 /app#token=… 開啟選課系統）
+   * @param {string} appToken
+   */
+  async function appLogin(appToken) {
+    /** @type {AppLoginRequest} */
+    const req = { token: appToken };
+    /** @type {{ data: LoginResponse }} */
+    const { data } = await http.post('/auth/app-login', req);
+    apply(data);
   }
 
   async function logout(message = '您已成功登出選課系統！') {
@@ -69,5 +86,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { token, me, notice, expiresAt, isLoggedIn, login, logout, clear };
+  return { token, me, notice, expiresAt, isLoggedIn, login, appLogin, logout, clear };
 });

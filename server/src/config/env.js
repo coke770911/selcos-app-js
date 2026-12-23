@@ -50,6 +50,18 @@ const schema = z.object({
   LDAP_DOMAIN: z.string().min(1),
 
   JWT_SECRET: z.string().min(32, 'JWT_SECRET 至少 32 字元'),
+  // 學校手機 App 代登的共用金鑰（App 後端用它簽發一次性憑證）；空白表示不開放 App 代登
+  APP_SSO_SECRET: z
+    .string()
+    .default('')
+    .refine((s) => s === '' || s.length >= 32, 'APP_SSO_SECRET 至少 32 字元（或留空不開放）')
+    .transform((s) => (s === '' ? undefined : s)),
+  // 允許以 iframe 嵌入選課系統的來源（逗號分隔，例如 https://app.aeust.edu.tw）；空白只允許同網站
+  // App 用原生 WebView 直接開網址時不受此限制，不用填
+  FRAME_ANCESTORS: csv.refine(
+    (list) => list.every((o) => /^https:\/\/[a-z0-9.*-]+(:\d+)?$/.test(o)),
+    'FRAME_ANCESTORS 每一項都要是 https://網域 格式',
+  ),
   // sqlserver：[CACHE].[dbo].[tb_Session]，負載平衡下多台伺服器共用；memory：限單一程序
   CACHE_DRIVER: z.enum(['sqlserver', 'memory']).default('sqlserver'),
   LOG_LEVEL: z

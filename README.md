@@ -1,6 +1,6 @@
 # 選課系統（selcos-app-js）
 
-亞東科技大學選課系統重構版，版本 **1.0.5**（以根目錄 `package.json` 為準）。
+亞東科技大學選課系統重構版，版本 **1.0.6**（以根目錄 `package.json` 為準）。
 
 由舊系統（PHP，位於 `D:\project\selcos`）重構為 Node.js + Express + Sequelize ／ Vue 3（前後端皆為 JavaScript，以 JSDoc 標註型別）。功能、規則與操作方式以舊系統為準。
 
@@ -13,6 +13,7 @@
 - [PLAN.md](PLAN.md)：重構規劃
 - [CLAUDE.md](CLAUDE.md)：開發規則與專案慣例
 - [docs/選課系統-加退選規則與API.pdf](docs/選課系統-加退選規則與API.pdf)：加退選規則、同時選課防護與 API
+- [docs/app-login.md](docs/app-login.md)：學校手機 App 代登（給 App 開發者的串接說明）
 
 ## 目前進度
 
@@ -65,6 +66,15 @@
 - 登入失敗只清驗證碼並換新圖，不清密碼；帳密錯誤時游標移到密碼欄並全選。
 - 同一帳號 5 分鐘內最多嘗試 10 次（校內共用 NAT 出口 IP，所以不以 IP 為單位）。
 
+## 學校手機 App 代登
+
+學生已在學校 App 登入時，App 以 WebView 開啟 `/app#token=憑證`，不用再輸入帳密與驗證碼，串接方式見 [docs/app-login.md](docs/app-login.md)。
+
+- 憑證由 App 後端以 `APP_SSO_SECRET`（HS256）簽發，最長 120 秒、只能用一次（`jti` 記在共用快取，多台伺服器同時使用也只有一次成功）。
+- 通過後與帳密登入走同一套檢查（在學、開放時段、資格、單一登入）；登入紀錄 `log_admin` 寫 `app`。
+- `APP_SSO_SECRET` 留空時不開放（`POST /api/auth/app-login` 回 404）。
+- iframe 嵌入：預設只允許同網站；網頁型 App 用 `<iframe>` 嵌入時，把來源網域加到 `FRAME_ANCESTORS`（改用 CSP `frame-ancestors`）。原生 WebView 直接開網址不用設定。
+
 ## 環境設定
 
 整個系統只有一個設定檔 `server/.env`（範本 `server/.env.example`），同一個檔案放正式與測試兩組參數，用 `NODE_ENV` 切換：
@@ -103,14 +113,15 @@ npm run dev:web                      # 前端：http://localhost:5173（/api 轉
 
 ### 測試機檢查與新舊比對（都只連測試機）
 
-| 指令                                        | 說明                                   |
-| ------------------------------------------- | -------------------------------------- |
-| `npm run check:db -w server -- 學號`        | 連線與學籍查詢（只做 SELECT）          |
-| `npm run check:ldap -w server -- 帳號`      | AD 驗證（密碼從鍵盤輸入）              |
-| `npm run check:cache -w server`             | 共用快取讀寫檢查（自行清除測試資料）   |
-| `npm run compare:context -w server -- 200`  | 選課前置資料新舊邏輯比對（抽樣，只讀） |
-| `npm run compare:label -w server -- 40`     | 課程類別標示新舊邏輯比對（抽樣，只讀） |
-| `npm run compare:enroll -w server -- 40 40` | 加退選規則新舊邏輯比對（抽樣，只讀）   |
+| 指令                                        | 說明                                    |
+| ------------------------------------------- | --------------------------------------- |
+| `npm run check:db -w server -- 學號`        | 連線與學籍查詢（只做 SELECT）           |
+| `npm run check:ldap -w server -- 帳號`      | AD 驗證（密碼從鍵盤輸入）               |
+| `npm run check:cache -w server`             | 共用快取讀寫檢查（自行清除測試資料）    |
+| `npm run app-token -w server -- 學號`       | 模擬 App 產生代登網址（正式模式不能用） |
+| `npm run compare:context -w server -- 200`  | 選課前置資料新舊邏輯比對（抽樣，只讀）  |
+| `npm run compare:label -w server -- 40`     | 課程類別標示新舊邏輯比對（抽樣，只讀）  |
+| `npm run compare:enroll -w server -- 40 40` | 加退選規則新舊邏輯比對（抽樣，只讀）    |
 
 ## 部署（IIS ARR + PM2）
 

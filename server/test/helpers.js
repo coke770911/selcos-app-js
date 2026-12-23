@@ -1,4 +1,11 @@
+import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import { createMemoryCache } from '../src/cache/memoryCache.js';
+import {
+  APP_TOKEN_AUDIENCE,
+  APP_TOKEN_ISSUER,
+  createAppTokenService,
+} from '../src/auth/appToken.js';
 import { createCaptchaService } from '../src/auth/captcha.js';
 import { createSessionService } from '../src/auth/session.js';
 import { createTokenService } from '../src/auth/token.js';
@@ -15,6 +22,34 @@ import { createEnrollmentService } from '../src/services/enrollmentService.js';
  * @import { CourseKeyParams, EnrollCourseRow, EnrollmentRepository, EnrollmentTx, SelectedRow } from '../src/db/repositories/enrollmentRepository.js'
  * @import { AppDeps } from '../src/container.js'
  */
+
+/** 測試用的 App 代登金鑰 */
+export const TEST_APP_SECRET = 'unit-test-app-secret-unit-test-app-secret';
+
+/**
+ * @typedef {object} AppTokenOptions
+ * @property {string} [secret]
+ * @property {number} [expiresIn] 秒
+ * @property {string} [issuer]
+ * @property {string} [audience]
+ * @property {string} [jti]
+ */
+
+/**
+ * 模擬 App 後端簽發代登憑證（格式見 docs/app-login.md）
+ * @param {string} stdNo
+ * @param {AppTokenOptions} [options]
+ * @returns {string}
+ */
+export function signAppToken(stdNo, options = {}) {
+  return jwt.sign({ sub: stdNo }, options.secret ?? TEST_APP_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: options.expiresIn ?? 60,
+    issuer: options.issuer ?? APP_TOKEN_ISSUER,
+    audience: options.audience ?? APP_TOKEN_AUDIENCE,
+    jwtid: options.jti ?? randomUUID(),
+  });
+}
 
 /** @type {StudentRow} */
 export const STUDENT = {
@@ -247,12 +282,14 @@ export function fakeEnrollmentRepo(courses = [enrollCourse()]) {
  * @param {CourseRepository} [courseRepo]
  * @param {EnrollmentRepository} [enrollmentRepo]
  * @param {number} [minFailMs] 帳密錯誤的最短回應時間；預設 0，測試不用等
+ * @param {string | null} [appSecret] App 代登金鑰；null 表示不開放
  */
 export function makeDeps(
   repoOverrides = {},
   courseRepo = fakeCourseRepo().repo,
   enrollmentRepo = fakeEnrollmentRepo().repo,
   minFailMs = 0,
+  appSecret = /** @type {string | null} */ (TEST_APP_SECRET),
 ) {
   const cache = createMemoryCache();
   const captcha = createCaptchaService(cache);
@@ -271,6 +308,7 @@ export function makeDeps(
     adminAccounts: ['fz083'],
     ttlSeconds: 1800,
     minFailMs,
+    appTokens: appSecret === null ? undefined : createAppTokenService(appSecret, cache),
   });
   /** @type {AppDeps} */
   const deps = {

@@ -50,7 +50,9 @@ export function setupHttp(hooks) {
   });
 
   http.interceptors.response.use(undefined, (/** @type {unknown} */ err) => {
-    const isLogin = err instanceof AxiosError && err.config?.url === '/auth/login';
+    // 登入、App 代登本身的 401 是帳密或憑證錯誤，不是登入逾時，不要觸發登出導頁
+    const url = err instanceof AxiosError ? err.config?.url : undefined;
+    const isLogin = url === '/auth/login' || url === '/auth/app-login';
     if (err instanceof AxiosError && err.response?.status === 401 && !isLogin) {
       hooks.onUnauthorized(errorMessage(err, '請重新登入選課系統。'));
     }

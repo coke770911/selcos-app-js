@@ -1,5 +1,6 @@
 import { env } from './config/env.js';
 import { createCache } from './cache/index.js';
+import { createAppTokenService } from './auth/appToken.js';
 import { createCaptchaService } from './auth/captcha.js';
 import { ldapAuthenticate } from './auth/ldap.js';
 import { createSessionService } from './auth/session.js';
@@ -57,6 +58,7 @@ export function createDeps() {
     tokens,
     adminAccounts: env.ADMIN_ACCOUNTS,
     ttlSeconds: env.SESSION_TTL_SECONDS,
+    appTokens: env.APP_SSO_SECRET ? createAppTokenService(env.APP_SSO_SECRET, cache) : undefined,
   });
   const courses = createCourseService({ repo: courseRepository, contexts });
   const enrollment = createEnrollmentService({ repo: enrollmentRepository, contexts });

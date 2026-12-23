@@ -2,7 +2,7 @@ import { ConnectionError } from 'sequelize';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { makeDeps, SETTING } from './helpers.js';
+import { makeDeps, SETTING, signAppToken } from './helpers.js';
 
 function setup(repoOverrides = {}) {
   const ctx = makeDeps(repoOverrides);
@@ -151,6 +151,71 @@ describe('避免帳號列舉與服務故障', () => {
       code: 'SERVICE_UNAVAILABLE',
       message: '服務暫時無法使用，請稍後再試。',
     });
+  });
+});
+
+describe('學校手機 App 代登', () => {
+  it('有效憑證直接登入，登入紀錄 log_admin 寫 app', async () => {
+    const { app, logs } = setup();
+    const res = await request(app)
+      .post('/api/auth/app-login')
+      .send({ token: signAppToken('112a0001') });
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body.token).toBeTruthy();
+    expect(res.body.user).toMatchObject({ stdNo: '112A0001', role: 'user' });
+    expect(logs[0]).toMatchObject({ type: 'i', stdNo: '112A0001', admin: 'app' });
+    const me = await request(app).get('/api/auth/me').auth(res.body.token, { type: 'bearer' });
+    expect(me.status).toBe(200);
+  });
+
+  it('憑證用過、無效都回 401 APP_TOKEN_INVALID，且不寫登入紀錄', async () => {
+    const { app, logs } = setup();
+    const token = signAppToken('112A0001');
+    expect((await request(app).post('/api/auth/app-login').send({ token })).status).toBe(200);
+    for (const t of [token, 'garbage']) {
+      const res = await request(app).post('/api/auth/app-login').send({ token: t });
+      expect(res.status).toBe(401);
+      expect(res.body.code).toBe('APP_TOKEN_INVALID');
+    }
+    expect(logs).toHaveLength(1);
+  });
+
+  it('非在學學生一樣擋下', async () => {
+    const { app } = setup();
+    const res = await request(app)
+      .post('/api/auth/app-login')
+      .send({ token: signAppToken('999') });
+    expect(res.body.code).toBe('NOT_ENROLLED');
+  });
+
+  it('未設定金鑰時回 404 APP_LOGIN_DISABLED', async () => {
+    const ctx = makeDeps({}, undefined, undefined, 0, null);
+    const res = await request(createApp(ctx.deps, { webDir: false }))
+      .post('/api/auth/app-login')
+      .send({ token: signAppToken('112A0001') });
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('APP_LOGIN_DISABLED');
+  });
+});
+
+describe('iframe 嵌入', () => {
+  it('預設只允許同網站嵌入', async () => {
+    const res = await request(setup().app).get('/api/health');
+    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(res.headers['content-security-policy']).toContain("frame-ancestors 'self'");
+  });
+
+  it('設定白名單後改用 frame-ancestors，並移除 X-Frame-Options', async () => {
+    const app = createApp(makeDeps().deps, {
+      webDir: false,
+      frameAncestors: ['https://app.aeust.edu.tw'],
+    });
+    const res = await request(app).get('/api/health');
+    expect(res.headers['x-frame-options']).toBeUndefined();
+    expect(res.headers['content-security-policy']).toContain(
+      "frame-ancestors 'self' https://app.aeust.edu.tw",
+    );
   });
 });
 

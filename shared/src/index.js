@@ -29,6 +29,12 @@ export const SELCOS_MODE_NAME = {
  */
 
 /**
+ * 學校手機 App 代登：App 後端簽發的一次性短效憑證（HS256 JWT，格式見 docs/app-login.md）
+ * @typedef {object} AppLoginRequest
+ * @property {string} token
+ */
+
+/**
  * @typedef {object} SessionUser
  * @property {string} stdNo
  * @property {string} name
@@ -171,6 +177,10 @@ export const ERROR_CODES = /** @type {const} */ ({
   BAD_REQUEST: 'BAD_REQUEST',
   CAPTCHA_INVALID: 'CAPTCHA_INVALID',
   LOGIN_FAILED: 'LOGIN_FAILED',
+  /** App 代登憑證無效、過期或已用過 */
+  APP_TOKEN_INVALID: 'APP_TOKEN_INVALID',
+  /** 未設定 App 代登金鑰，此功能未開放 */
+  APP_LOGIN_DISABLED: 'APP_LOGIN_DISABLED',
   NOT_ENROLLED: 'NOT_ENROLLED',
   SYSTEM_CLOSED: 'SYSTEM_CLOSED',
   /** 尚未開放此年級、問卷未填等 */
